@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wear the Timeline: Evolution of AI — Interactive Mirror</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: #05070d;
+      color: #fff;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    #stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+    }
+    video { display: none; }
+    canvas#mirror {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    /* Top HUD */
+    #hud-top {
+      position: absolute;
+      top: 18px;
+      left: 24px;
+      right: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .zone-pill {
+      background: rgba(10, 15, 28, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(8px);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      transition: transform 0.2s, background 0.2s;
+    }
+    .zone-pill.active {
+      background: rgba(0, 229, 255, 0.35);
+      border-color: #00e5ff;
+      transform: scale(1.08);
+    }
+    #era-banner {
+      text-align: center;
+      background: rgba(10, 15, 28, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      backdrop-filter: blur(10px);
+      padding: 10px 26px;
+      border-radius: 16px;
+    }
+    #era-year {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #00e5ff;
+      font-weight: 700;
+    }
+    #era-title {
+      font-size: 22px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+    #era-fact {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+
+    /* Bottom Timeline & Controls */
+    #hud-bottom {
+      position: absolute;
+      bottom: 20px;
+      left: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      z-index: 10;
+    }
+    #timeline {
+      display: flex;
+      gap: 8px;
+      background: rgba(10, 15, 28, 0.8);
+      padding: 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(10px);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .era-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .era-btn.active {
+      background: #00e5ff;
+      color: #05070d;
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.6);
+    }
+    #action-bar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .action-btn {
+      background: rgba(15, 23, 42, 0.85);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .action-btn:hover { background: rgba(30, 41, 59, 0.95); }
+    .action-btn.primary {
+      background: linear-gradient(135deg, #00e5ff, #7c3aed);
+      border: none;
+      color: #fff;
+    }
+
+    /* Countdown & Loading */
+    #countdown {
+      position: absolute;
+      font-size: 140px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 40px rgba(0, 229, 255, 0.9);
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+    }
+    #loader {
+      position: absolute;
+      inset: 0;
+      background: #05070d;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      gap: 14px;
+      text-align: center;
+      padding: 20px;
+    }
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid rgba(0, 229, 255, 0.2);
+      border-top-color: #00e5ff;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Souvenir Modal */
+    #souvenir-modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 7, 13, 0.88);
+      backdrop-filter: blur(12px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      gap: 16px;
+      padding: 20px;
+    }
+    #souvenir-img {
+      max-height: 72vh;
+      border-radius: 16px;
+      border: 2px solid #00e5ff;
+      box-shadow: 0 0 40px rgba(0, 229, 255, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <div id="loader">
+    <div class="spinner"></div>
+    <h2>Initializing AI Vision Mirror...</h2>
+    <p style="color:#94a3b8; max-width:420px;">Allow camera access when prompted. Stand back so your shoulders and head are visible.</p>
+  </div>
+
+  <div id="stage">
+    <video id="webcam" autoplay playsinline></video>
+    <canvas id="mirror"></canvas>
+    <div id="countdown">3</div>
+
+    <div id="hud-top">
+      <div id="zone-prev" class="zone-pill">✋ Wave Top-Left: Past Era</div>
+      <div id="era-banner">
+        <div id="era-year">1950</div>
+        <div id="era-title">The Turing & Mainframe Era</div>
+        <div id="era-fact">Alan Turing proposes the "Imitation Game" to test machine intelligence.</div>
+      </div>
+      <div id="zone-next" class="zone-pill">Next Era: Wave Top-Right ✋</div>
+    </div>
+
+    <div id="hud-bottom">
+      <div id="timeline"></div>
+      <div id="action-bar">
+        <button class="action-btn" id="btn-xray">🦴 AI X-Ray Vision: OFF (Raise Hand Above Head)</button>
+        <button class="action-btn" id="btn-roulette">🎰 Random Era</button>
+        <button class="action-btn primary" id="btn-snap">📸 Snap Souvenir Pass (Raise Both Hands)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="souvenir-modal">
+    <h2 style="color:#00e5ff;">Your AI Time-Traveler Souvenir Pass</h2>
+    <img id="souvenir-img" alt="Souvenir Snapshot" />
+    <div style="display:flex; gap:12px;">
+      <a id="download-link" class="action-btn primary" download="AI-Evolution-Pass.png">⬇️ Download Photo</a>
+      <button class="action-btn" id="btn-close-modal">↩️ Back to Mirror</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+    const ERAS = [
+      {
+        id: "1950",
+        year: "1950 — Symbolic & Mainframe Era",
+        title: "The Turing Pioneer",
+        fact: "1950: Alan Turing asks 'Can machines think?' & introduces the Turing Test.",
+        filter: "sepia(0.65) contrast(1.15) brightness(0.95)",
+        accent: "#f59e0b"
+      },
+      {
+        id: "1980",
+        year: "1980s — Expert Systems & Cybernetics",
+        title: "Synthwave Cyber-Architect",
+        fact: "1980s: Rule-based Expert Systems power early industrial & medical AI.",
+        filter: "contrast(1.25) saturate(1.5) hue-rotate(-15deg)",
+        accent: "#ec4899"
+      },
+      {
+        id: "1997",
+        year: "1997 — Search & Game-Playing AI",
+        title: "Deep Blue Grandmaster",
+        fact: "1997: IBM's Deep Blue evaluates 200M positions/sec to defeat Garry Kasparov.",
+        filter: "contrast(1.2) saturate(0.85)",
+        accent: "#38bdf8"
+      },
+      {
+        id: "2017",
+        year: "2012–2017 — Deep Learning & Transformers",
+        title: "Neural Network Architect",
+        fact: "2017: 'Attention Is All You Need' introduces the Transformer architecture.",
+        filter: "contrast(1.15) saturate(1.2)",
+        accent: "#22d3ee"
+      },
+      {
+        id: "2026",
+        year: "2022–2026 — Generative & Embodied AI",
+        title: "Multimodal Liquid Chrome",
+        fact: "2026: Real-time vision, audio, video & agentic AI run live at the edge.",
+        filter: "contrast(1.18) saturate(1.35)",
+        accent: "#a855f7"
+      },
+      {
+        id: "2035",
+        year: "2035+ — AGI & Symbiotic Future",
+        title: "Singularity Entity",
+        fact: "Future: Human creativity + general intelligence co-evolving in real time.",
+        filter: "brightness(1.08) contrast(1.15) saturate(1.4)",
+        accent: "#facc15"
+      }
+    ];
+
+    let currentEraIdx = 0;
+    let xrayMode = false;
+    let poseLandmarker = null;
+    let lastGestureTime = 0;
+    let bothHandsHoldStart = 0;
+    let isCountingDown = false;
+    let particles = [];
+
+    const video = document.getElementById("webcam");
+    const canvas = document.getElementById("mirror");
+    const ctx = canvas.getContext("2d");
+    const loader = document.getElementById("loader");
+    const timelineEl = document.getElementById("timeline");
+    const zonePrev = document.getElementById("zone-prev");
+    const zoneNext = document.getElementById("zone-next");
+    const countdownEl = document.getElementById("countdown");
+
+    // Build timeline buttons
+    ERAS.forEach((era, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "era-btn" + (idx === 0 ? " active" : "");
+      btn.textContent = era.id;
+      btn.onclick = () => selectEra(idx);
+      timelineEl.appendChild(btn);
+    });
+
+    function playTone(freq, duration = 0.12, type = "sine") {
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function selectEra(idx) {
+      currentEraIdx = (idx + ERAS.length) % ERAS.length;
+      const era = ERAS[currentEraIdx];
+      document.getElementById("era-year").textContent = era.year;
+      document.getElementById("era-title").textContent = era.title;
+      document.getElementById("era-fact").textContent = era.fact;
+      document.querySelectorAll(".era-btn").forEach((b, i) => {
+        b.classList.toggle("active", i === currentEraIdx);
+      });
+      playTone(320 + currentEraIdx * 90, 0.15, "triangle");
+    }
+
+    function toggleXray(forceState) {
+      xrayMode = typeof forceState === "boolean" ? forceState : !xrayMode;
+      document.getElementById("btn-xray").textContent =
+        `🦴 AI X-Ray Vision: ${xrayMode ? "ON" : "OFF"} (Raise Hand Above Head)`;
+      playTone(xrayMode ? 660 : 440, 0.1, "square");
+    }
+
+    document.getElementById("btn-xray").onclick = () => toggleXray();
+    document.getElementById("btn-roulette").onclick = () => {
+      let spins = 0;
+      const timer = setInterval(() => {
+        selectEra(currentEraIdx + 1);
+        spins++;
+        if (spins >= 8) clearInterval(timer);
+      }, 90);
+    };
+    document.getElementById("btn-snap").onclick = () => triggerSnapshot();
+    document.getElementById("btn-close-modal").onclick = () => {
+      document.getElementById("souvenir-modal").style.display = "none";
+    };
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") selectEra(currentEraIdx + 1);
+      if (e.key === "ArrowLeft") selectEra(currentEraIdx - 1);
+      if (e.key.toLowerCase() === "x") toggleXray();
+      if (e.code === "Space") triggerSnapshot();
+    });
+
+    async function init() {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+        audio: false
+      });
+      video.srcObject = stream;
+      await new Promise((res) => (video.onloadedmetadata = res));
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      );
+      poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+          delegate: "GPU"
+        },
+        runningMode: "VIDEO",
+        numPoses: 2
+      });
+
+      loader.style.display = "none";
+      requestAnimationFrame(renderLoop);
+    }
+
+    // Mirror X helper because webcam is flipped horizontally
+    const mx = (normX, w) => (1 - normX) * w;
+    const my = (normY, h) => normY * h;
+
+    function drawEraOutfit(landmarks, w, h, time) {
+      const era = ERAS[currentEraIdx];
+      const nose = landmarks[0];
+      const lEye = landmarks[2];
+      const rEye = landmarks[5];
+      const lShoulder = landmarks[11];
+      const rShoulder = landmarks[12];
+      const lElbow = landmarks[13];
+      const rElbow = landmarks[14];
+      const lWrist = landmarks[15];
+      const rWrist = landmarks[16];
+      const lHip = landmarks[23];
+      const rHip = landmarks[24];
+
+      if (!lShoulder || !rShoulder) return;
+
+      const lsX = mx(lShoulder.x, w), lsY = my(lShoulder.y, h);
+      const rsX = mx(rShoulder.x, w), rsY = my(rShoulder.y, h);
+      const lhX = mx(lHip.x, w), lhY = my(lHip.y, h);
+      const rhX = mx(rHip.x, w), rhY = my(rHip.y, h);
+
+      const midShoulderX = (lsX + rsX) / 2;
+      const midShoulderY = (lsY + rsY) / 2;
+      const shoulderWidth = Math.hypot(lsX - rsX, lsY - rsY);
+      const torsoHeight = Math.max(shoulderWidth * 1.25, Math.hypot(midShoulderX - (lhX + rhX) / 2, midShoulderY - (lhY + rhY) / 2));
+
+      ctx.save();
+
+      // 1950s: Tweed Vest + Punch-Card Tie + Round Turing Glasses
+      if (era.id === "1950") {
+        // Tweed Vest
+        ctx.fillStyle = "rgba(120, 82, 48, 0.85)";
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(rsX - shoulderWidth * 0.12, rsY);
+        ctx.lineTo(lsX + shoulderWidth * 0.12, lsY);
+        ctx.lineTo(lhX + shoulderWidth * 0.08, lhY);
+        ctx.lineTo(rhX - shoulderWidth * 0.08, rhY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Punch-card Tie
+        ctx.fillStyle = "#fef3c7";
+        ctx.beginPath();
+        ctx.moveTo(midShoulderX - shoulderWidth * 0.06, midShoulderY + 10);
+        ctx.lineTo(midShoulderX + shoulderWidth * 0.06, midShoulderY + 10);
+        ctx.lineTo(midShoulderX + shoulderWidth * 0.09, midShoulderY + torsoHeight * 0.65);
+        ctx.lineTo(midShoulderX, midShoulderY + torsoHeight * 0.78);
+        ctx.lineTo(midShoulderX - shoulderWidth * 0.09, midShoulderY + torsoHeight * 0.65);
+        ctx.closePath();
+        ctx.fill();
+
+        // Punch holes on tie
+        ctx.fillStyle = "#1e293b";
+        for (let i = 1; i <= 5; i++) {
+          ctx.fillRect(midShoulderX - 10, midShoulderY + i * (torsoHeight * 0.11), 6, 4);
+          ctx.fillRect(midShoulderX + 4, midShoulderY + i * (torsoHeight * 0.11), 6, 4);
+        }
+
+        // Round Glasses
+        if (lEye && rEye) {
+          const leX = mx(lEye.x, w), leY = my(lEye.y, h);
+          const reX = mx(rEye.x, w), reY = my(rEye.y, h);
+          const r = Math.hypot(leX - reX, leY - reY) * 0.36;
+          ctx.strokeStyle = "#1c1917";
+          ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(leX, leY, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(reX, reY, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(reX + r, reY); ctx.lineTo(leX - r, leY); ctx.stroke();
+        }
+      }
+
+      // 1980s: Synthwave Grid Jacket + Neon Visor
+      if (era.id === "1980") {
+        const grad = ctx.createLinearGradient(rsX, rsY, lsX, lhY);
+        grad.addColorStop(0, "rgba(236, 72, 153, 0.78)");
+        grad.addColorStop(1, "rgba(59, 130, 246, 0.78)");
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = "#00f5d4";
+        ctx.lineWidth = 4;
+
+        // Boxy 80s Shoulder Pads
+        ctx.beginPath();
+        ctx.moveTo(rsX - shoulderWidth * 0.25, rsY - 14);
+        ctx.lineTo(lsX + shoulderWidth * 0.25, lsY - 14);
+        ctx.lineTo(lhX + shoulderWidth * 0.1, lhY);
+        ctx.lineTo(rhX - shoulderWidth * 0.1, rhY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Cyber Visor
+        if (lEye && rEye) {
+          const leX = mx(lEye.x, w), leY = my(lEye.y, h);
+          const reX = mx(rEye.x, w), reY = my(rEye.y, h);
+          const vw = Math.hypot(leX - reX, leY - reY) * 2.1;
+          const vh = vw * 0.28;
+          ctx.fillStyle = "rgba(0, 245, 212, 0.55)";
+          ctx.strokeStyle = "#ff007f";
+          ctx.lineWidth = 3;
+          ctx.fillRect((leX + reX) / 2 - vw / 2, (leY + reY) / 2 - vh / 2, vw, vh);
+          ctx.strokeRect((leX + reX) / 2 - vw / 2, (leY + reY) / 2 - vh / 2, vw, vh);
+        }
+      }
+
+      // 1997: Deep Blue Checkered Grandmaster Blazer + Crown
+      if (era.id === "1997") {
+        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(rsX - shoulderWidth * 0.15, rsY);
+        ctx.lineTo(lsX + shoulderWidth * 0.15, lsY);
+        ctx.lineTo(lhX + shoulderWidth * 0.1, lhY);
+        ctx.lineTo(rhX - shoulderWidth * 0.1, rhY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Floating Chess Crown above head
+        if (nose) {
+          const nx = mx(nose.x, w), ny = my(nose.y, h) - shoulderWidth * 0.72;
+          ctx.font = `${Math.round(shoulderWidth * 0.35)}px serif`;
+          ctx.textAlign = "center";
+          ctx.fillText("♛", nx, ny + Math.sin(time * 0.004) * 8);
+        }
+      }
+
+      // 2017: Glowing Neural Network Mesh across Torso & Arms
+      if (era.id === "2017") {
+        const nodes = [lShoulder, rShoulder, lElbow, rElbow, lWrist, rWrist, lHip, rHip]
+          .filter(Boolean)
+          .map(p => ({ x: mx(p.x, w), y: my(p.y, h) }));
+        nodes.push({ x: midShoulderX, y: midShoulderY + torsoHeight * 0.35 });
+        nodes.push({ x: midShoulderX - shoulderWidth * 0.15, y: midShoulderY + torsoHeight * 0.55 });
+        nodes.push({ x: midShoulderX + shoulderWidth * 0.15, y: midShoulderY + torsoHeight * 0.55 });
+
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.75)";
+        ctx.lineWidth = 2.5;
+        for (let i = 0; i < nodes.length; i++) {
+          for (let j = i + 1; j < nodes.length; j++) {
+            ctx.beginPath();
+            ctx.moveTo(nodes[i].x, nodes[i].y);
+            ctx.lineTo(nodes[j].x, nodes[j].y);
+            ctx.stroke();
+          }
+        }
+        nodes.forEach((n, idx) => {
+          const pulse = 6 + Math.sin(time * 0.008 + idx) * 3;
+          ctx.fillStyle = "#facc15";
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, pulse, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // 2026: Generative Liquid Chrome Shimmering Cape/Armor
+      if (era.id === "2026") {
+        const hue = (time * 0.08) % 360;
+        const grad = ctx.createLinearGradient(rsX, rsY, lhX, lhY);
+        grad.addColorStop(0, `hsla(${hue}, 90%, 65%, 0.75)`);
+        grad.addColorStop(0.5, `hsla(${(hue + 90) % 360}, 90%, 70%, 0.8)`);
+        grad.addColorStop(1, `hsla(${(hue + 180) % 360}, 90%, 60%, 0.75)`);
+
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(rsX - shoulderWidth * 0.2, rsY - 10);
+        ctx.quadraticCurveTo(midShoulderX, midShoulderY + 25, lsX + shoulderWidth * 0.2, lsY - 10);
+        ctx.lineTo(lhX + shoulderWidth * 0.15, lhY);
+        ctx.lineTo(rhX - shoulderWidth * 0.15, rhY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Spawn hand particles
+        [lWrist, rWrist].forEach(wr => {
+          if (wr && wr.visibility > 0.5) {
+            particles.push({
+              x: mx(wr.x, w),
+              y: my(wr.y, h),
+              vx: (Math.random() - 0.5) * 3,
+              vy: -Math.random() * 3 - 1,
+              life: 1,
+              color: `hsl(${hue}, 100%, 70%)`
+            });
+          }
+        });
+      }
+
+      // 2035+: AGI Celestial Halo + Geometric Energy Wings
+      if (era.id === "2035") {
+        // Energy Wings
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.85)";
+        ctx.fillStyle = "rgba(250, 204, 21, 0.22)";
+        ctx.lineWidth = 3;
+        for (let side of [-1, 1]) {
+          const baseX = side === -1 ? rsX : lsX;
+          const baseY = side === -1 ? rsY : lsY;
+          for (let feather = 1; feather <= 3; feather++) {
+            const wingSpan = shoulderWidth * (0.65 + feather * 0.22);
+            const wave = Math.sin(time * 0.005 + feather) * 14;
+            ctx.beginPath();
+            ctx.moveTo(baseX, baseY + feather * 14);
+            ctx.quadraticCurveTo(
+              baseX + side * wingSpan * 0.6,
+              baseY - shoulderWidth * 0.45 + wave,
+              baseX + side * wingSpan,
+              baseY + feather * 28 + wave
+            );
+            ctx.stroke();
+          }
+        }
+
+        // Rotating Sacred Geometry Halo
+        if (nose) {
+          const hx = mx(nose.x, w);
+          const hy = my(nose.y, h) - shoulderWidth * 0.68;
+          const hr = shoulderWidth * 0.34;
+          ctx.save();
+          ctx.translate(hx, hy);
+          ctx.rotate(time * 0.0015);
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, 0, hr, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeRect(-hr * 0.7, -hr * 0.7, hr * 1.4, hr * 1.4);
+          ctx.restore();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawXraySkeleton(landmarks, w, h) {
+      const connections = [
+        [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
+        [11, 23], [12, 24], [23, 24], [23, 25], [24, 26]
+      ];
+      ctx.save();
+      ctx.strokeStyle = "#00ff88";
+      ctx.lineWidth = 3;
+      connections.forEach(([a, b]) => {
+        if (landmarks[a] && landmarks[b]) {
+          ctx.beginPath();
+          ctx.moveTo(mx(landmarks[a].x, w), my(landmarks[a].y, h));
+          ctx.lineTo(mx(landmarks[b].x, w), my(landmarks[b].y, h));
+          ctx.stroke();
+        }
+      });
+      landmarks.forEach((lm, idx) => {
+        if (idx > 26 || lm.visibility < 0.5) return;
+        const x = mx(lm.x, w), y = my(lm.y, h);
+        ctx.fillStyle = "#00e5ff";
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        if (idx === 11 || idx === 12 || idx === 0) {
+          ctx.font = "12px monospace";
+          ctx.fillText(`LM_${idx} (${(lm.visibility * 100).toFixed(0)}%)`, x + 8, y - 6);
+        }
+      });
+      ctx.restore();
+    }
+
+    function checkTouchlessGestures(landmarks, w, h, now) {
+      const nose = landmarks[0];
+      const lWrist = landmarks[15];
+      const rWrist = landmarks[16];
+      if (!nose || !
